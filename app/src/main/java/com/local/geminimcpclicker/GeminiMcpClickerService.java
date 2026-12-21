@@ -1,6 +1,7 @@
 package com.local.geminimcpclicker;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.Intent;
 import android.graphics.Rect;
 import android.util.DisplayMetrics;
 import android.util.Log;
@@ -30,7 +31,6 @@ public class GeminiMcpClickerService extends AccessibilityService {
     private static final int FADED_BG_LUMA = 245;
     private static final int FADED_MIN_TEXT_LUMA = 105;
 
-    private static final int TAPS_PER_BURST = 3;
     private static final int MAX_BURSTS = 35;
     private static final long ALIVE_CACHE_MS = 3000L;
 
@@ -46,13 +46,16 @@ public class GeminiMcpClickerService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        AppState.serviceRunning = true;
         initRootShell();
         Log.i(TAG, "Service started");
+        AppState.log("Служба Accessibility подключена");
     }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event == null || isClicking.get()) return;
+        if (!AppState.isEnabled(this)) return;
         if (!isGeminiAliveCached()) return;
 
         AccessibilityNodeInfo root = getRootInActiveWindow();
@@ -165,9 +168,16 @@ public class GeminiMcpClickerService extends AccessibilityService {
 
         int tapX = activeRect.centerX();
         int tapY = activeRect.centerY();
+        int tapsPerBurst = AppState.getTapsPerBurst(this);
         Log.i(TAG, "Active button (" + tapX + "," + tapY + ") — clicking");
+        AppState.log("Найдена активная кнопка (" + tapX + "," + tapY + ") — жму");
+        AppState.incrementClicks(this);
 
         for (int burst = 1; burst <= MAX_BURSTS; burst++) {
+            if (!AppState.isEnabled(this)) {
+                AppState.log("Остановлено пользователем");
+                break;
+            }
             if (!isGeminiAliveNow()) break;
 
             byte[] frame = (burst == 1) ? raw : captureScreenRaw();
@@ -177,7 +187,9 @@ public class GeminiMcpClickerService extends AccessibilityService {
                     Log.d(TAG, "Burst " + burst + ": bg=" + state[0] + " text=" + state[1]);
                 }
                 if (state == null || isFaded(state)) {
-                    Log.i(TAG, "Faded on burst " + burst + " — stop");
+                    String msg = "Потухла на шаге " + burst + (state != null ? " (bg=" + state[0] + " txt=" + state[1] + ")" : "");
+                    Log.i(TAG, msg);
+                    AppState.log(msg);
                     break;
                 }
             }
@@ -193,11 +205,12 @@ public class GeminiMcpClickerService extends AccessibilityService {
                 }
                 if (!stillThere) {
                     Log.i(TAG, "Button gone on burst " + burst + " — stop");
+                    AppState.log("Кнопка исчезла на шаге " + burst);
                     break;
                 }
             }
 
-            tapBurstRoot(tapX, tapY, TAPS_PER_BURST);
+            tapBurstRoot(tapX, tapY, tapsPerBurst);
             try {
                 Thread.sleep(90);
             } catch (InterruptedException ignored) {
@@ -223,7 +236,6 @@ public class GeminiMcpClickerService extends AccessibilityService {
         int bw = rect.width();
         int bh = rect.height();
 
-        // Максимальная яркость фона внутри кнопки (верх/низ по центру и бока по центру — мимо скруглений и букв)
         int[][] bgPts = {
             {rect.centerX(), rect.top + Math.max(2, (int) (bh * 0.12f))},
             {rect.centerX(), rect.bottom - Math.max(2, (int) (bh * 0.12f))},
@@ -237,7 +249,6 @@ public class GeminiMcpClickerService extends AccessibilityService {
         }
         if (maxBg < 0) return null;
 
-        // Самый тёмный пиксель текста в центральной области кнопки
         int xStart = Math.max(0, rect.left + (int) (bw * 0.15f));
         int xEnd = Math.min(w - 1, rect.right - (int) (bw * 0.15f));
         int yStart = Math.max(0, rect.top + (int) (bh * 0.25f));
@@ -283,11 +294,12 @@ public class GeminiMcpClickerService extends AccessibilityService {
         if (now - lastAliveCheck > ALIVE_CACHE_MS) {
             lastAliveCheck = now;
             geminiAlive = isGeminiAliveNow();
+            AppState.lastGeminiAlive = geminiAlive;
         }
         return geminiAlive;
     }
 
-    private boolean isGeminiAliveNow() {
+    public static boolean isGeminiAliveNow() {
         try {
             String cmd = "dumpsys activity activities 2>/dev/null | grep -qiE 'apps\\.bard|robin|gemini'";
             Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
@@ -304,6 +316,7 @@ public class GeminiMcpClickerService extends AccessibilityService {
             suOut = new DataOutputStream(suProcess.getOutputStream());
         } catch (Exception e) {
             Log.e(TAG, "su init failed", e);
+            AppState.log("Ошибка su: нет рут-доступа");
         }
     }
 
@@ -325,7 +338,14 @@ public class GeminiMcpClickerService extends AccessibilityService {
     public void onInterrupt() {}
 
     @Override
+    public boolean onUnbind(Intent intent) {
+        AppState.serviceRunning = false;
+        return super.onUnbind(intent);
+    }
+
+    @Override
     public void onDestroy() {
+        AppState.serviceRunning = false;
         super.onDestroy();
         try {
             if (suOut != null) suOut.close();

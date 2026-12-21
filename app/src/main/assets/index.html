@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Gemini MCP Clicker</title>
+<style>
+  :root {
+    --bg: #0B0D12;
+    --card: #131722;
+    --card-border: rgba(255, 255, 255, 0.07);
+    --text: #F1F5F9;
+    --muted: #8B95A8;
+    --accent: #34D399;
+    --accent-glow: rgba(52, 211, 153, 0.28);
+    --blue: #38BDF8;
+    --warn: #FBBF24;
+    --danger: #F87171;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+
+  body {
+    padding: 20px 18px 28px;
+    background-image:
+      radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.09), transparent 48%),
+      radial-gradient(circle at 80% 90%, rgba(52, 211, 153, 0.06), transparent 45%);
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  .brand p {
+    margin: 3px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .pill-btn {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 12px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.2s ease;
+  }
+
+  .pill-btn:active {
+    transform: scale(0.95);
+  }
+
+  /* Hero Power Toggle */
+  .power-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 0 26px;
+  }
+
+  .power-btn {
+    position: relative;
+    width: 158px;
+    height: 158px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.09);
+    background: linear-gradient(145deg, #171D2B, #0F131C);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow:
+      0 18px 40px rgba(0, 0, 0, 0.55),
+      inset 0 1px 1px rgba(255, 255, 255, 0.08);
+    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .power-btn:active {
+    transform: scale(0.94);
+  }
+
+  .power-btn.on {
+    border-color: rgba(52, 211, 153, 0.65);
+    background: radial-gradient(circle at 50% 35%, #16302B, #0E1619 72%);
+    box-shadow:
+      0 0 42px var(--accent-glow),
+      0 16px 36px rgba(0, 0, 0, 0.55),
+      inset 0 0 24px rgba(52, 211, 153, 0.14);
+  }
+
+  .power-icon {
+    width: 46px;
+    height: 46px;
+    stroke: #64748B;
+    stroke-width: 2.3;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke 0.25s ease, filter 0.25s ease;
+  }
+
+  .power-btn.on .power-icon {
+    stroke: var(--accent);
+    filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.65));
+  }
+
+  .power-label {
+    margin-top: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .power-btn.on .power-label {
+    color: var(--accent);
+  }
+
+  .status-line {
+    margin-top: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--card-border);
+    padding: 7px 14px;
+    border-radius: 999px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #475569;
+  }
+
+  .dot.green {
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    animation: pulse 1.8s infinite;
+  }
+
+  .dot.warn {
+    background: var(--warn);
+    box-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+  }
+
+  /* Grid cards */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 11px;
+    margin-bottom: 14px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 13px 14px;
+  }
+
+  .card.tap {
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.2s ease;
+  }
+
+  .card.tap:active {
+    transform: scale(0.97);
+  }
+
+  .card-title {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-bottom: 6px;
+  }
+
+  .card-val {
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .ok { color: var(--accent); }
+  .bad { color: var(--danger); }
+  .idle { color: var(--blue); }
+
+  .card-hint {
+    margin-top: 5px;
+    font-size: 11px;
+    color: #64748B;
+  }
+
+  /* Burst selector */
+  .section {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .sec-title {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .sec-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .seg {
+    display: flex;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .seg button {
+    flex: 1;
+    background: #0D1018;
+    border: 1px solid var(--card-border);
+    color: var(--muted);
+    padding: 9px 0;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .seg button.active {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.6);
+    color: var(--blue);
+  }
+
+  /* Logs */
+  .log-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .link-btn {
+    background: none;
+    border: none;
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 6px;
+    cursor: pointer;
+  }
+
+  .log-box {
+    background: #090B10;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #94A3B8;
+    max-height: 155px;
+    overflow-y: auto;
+    user-select: text;
+  }
+
+  .log-empty {
+    color: #475569;
+    text-align: center;
+    padding: 12px 0;
+  }
+
+  .footer-actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .footer-btn {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 12px 10px;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+
+  .footer-btn:active {
+    transform: scale(0.97);
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <h1>Gemini MCP Clicker</h1>
+      <p>Автоклик «Разрешать всегда»</p>
+    </div>
+    <button class="pill-btn" onclick="Android.refresh()">Обновить</button>
+  </div>
+
+  <div class="power-wrap">
+    <button id="powerBtn" class="power-btn" onclick="toggleScript()">
+      <svg class="power-icon" viewBox="0 0 24 24">
+        <path d="M12 2v10"></path>
+        <path d="M18.4 6.6a9 9 0 1 1-12.77.04"></path>
+      </svg>
+      <span id="powerLabel" class="power-label">ВЫКЛ</span>
+    </button>
+    <div class="status-line">
+      <span id="statusDot" class="dot"></span>
+      <span id="statusText">Загрузка...</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card tap" onclick="Android.requestRoot()">
+      <div class="card-title">Root доступ</div>
+      <div id="rootVal" class="card-val">—</div>
+      <div class="card-hint">Нажми для запроса su</div>
+    </div>
+
+    <div class="card tap" onclick="Android.enableAccessibilityViaRoot()">
+      <div class="card-title">Служба UI</div>
+      <div id="accVal" class="card-val">—</div>
+      <div class="card-hint">Включить через Root</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Gemini в фоне</div>
+      <div id="gemVal" class="card-val">—</div>
+      <div class="card-hint">Спит, если закрыт</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Срабатываний</div>
+      <div id="cntVal" class="card-val idle">0</div>
+      <div class="card-hint">Серий нажатий</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="row">
+      <div>
+        <div class="sec-title">Кликов за один залп</div>
+        <div class="sec-sub">Повторные тапы в ту же точку для надёжности</div>
+      </div>
+    </div>
+    <div class="seg" id="burstSeg">
+      <button onclick="setBurst(1)" data-v="1">1×</button>
+      <button onclick="setBurst(2)" data-v="2">2×</button>
+      <button onclick="setBurst(3)" data-v="3">3×</button>
+      <button onclick="setBurst(4)" data-v="4">4×</button>
+      <button onclick="setBurst(5)" data-v="5">5×</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="log-head">
+      <span class="sec-title">Лог событий</span>
+      <button class="link-btn" onclick="Android.clearLogs()">Очистить</button>
+    </div>
+    <div id="logBox" class="log-box">
+      <div class="log-empty">Пока пусто</div>
+    </div>
+  </div>
+
+  <div class="footer-actions">
+    <button class="footer-btn" onclick="Android.openAccessibilitySettings()">Спец. возможности</button>
+    <button class="footer-btn" onclick="Android.openAppSettings()">О приложении / Батарея</button>
+  </div>
+
+<script>
+  let currentEnabled = true;
+
+  function toggleScript() {
+    currentEnabled = !currentEnabled;
+    if (window.Android) {
+      Android.setEnabled(currentEnabled);
+    }
+    renderState();
+  }
+
+  function setBurst(n) {
+    if (window.Android) {
+      Android.setTapsPerBurst(n);
+    }
+    renderState();
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  window.renderState = function() {
+    if (!window.Android) return;
+    let st = {};
+    try {
+      st = JSON.parse(Android.getState());
+    } catch (e) {
+      return;
+    }
+
+    currentEnabled = !!st.enabled;
+    const btn = document.getElementById('powerBtn');
+    const lbl = document.getElementById('powerLabel');
+    btn.classList.toggle('on', currentEnabled);
+    lbl.textContent = currentEnabled ? 'АКТИВЕН' : 'ПАУЗА';
+
+    const dot = document.getElementById('statusDot');
+    const stText = document.getElementById('statusText');
+    dot.className = 'dot';
+
+    if (!currentEnabled) {
+      stText.textContent = 'Скрипт отключён';
+    } else if (!st.rootGranted) {
+      dot.classList.add('warn');
+      stText.textContent = 'Нужен Root доступ';
+    } else if (!st.accessibilityOn) {
+      dot.classList.add('warn');
+      stText.textContent = 'Включи «Служба UI» ниже';
+    } else if (st.geminiAlive) {
+      dot.classList.add('green');
+      stText.textContent = 'Gemini открыт — отслеживаю кнопку';
+    } else {
+      dot.classList.add('green');
+      stText.textContent = 'Готов · ждёт запуск Gemini';
+    }
+
+    const rootEl = document.getElementById('rootVal');
+    rootEl.textContent = st.rootGranted ? 'Выдан' : 'Нет';
+    rootEl.className = 'card-val ' + (st.rootGranted ? 'ok' : 'bad');
+
+    const accEl = document.getElementById('accVal');
+    accEl.textContent = st.accessibilityOn ? 'Включена' : 'Выкл';
+    accEl.className = 'card-val ' + (st.accessibilityOn ? 'ok' : 'bad');
+
+    const gemEl = document.getElementById('gemVal');
+    gemEl.textContent = st.geminiAlive ? 'Активен' : 'Закрыт';
+    gemEl.className = 'card-val ' + (st.geminiAlive ? 'ok' : 'idle');
+
+    document.getElementById('cntVal').textContent = st.clickCount || 0;
+
+    const burst = st.tapsPerBurst || 3;
+    document.querySelectorAll('#burstSeg button').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.v) === burst);
+    });
+
+    const logBox = document.getElementById('logBox');
+    const logs = st.logs || [];
+    if (logs.length === 0) {
+      logBox.innerHTML = '<div class="log-empty">Событий пока нет</div>';
+    } else {
+      logBox.innerHTML = logs.map(l => '<div>' + escapeHtml(l) + '</div>').join('');
+    }
+  };
+
+  window.addEventListener('load', () => {
+    renderState();
+    setInterval(renderState, 2000);
+  });
+</script>
+</body>
+</html>
