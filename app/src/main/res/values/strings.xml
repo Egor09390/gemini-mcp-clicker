@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Gemini MCP Clicker</string>
+    <string name="service_desc">Автонажатие кнопки «Разрешать всегда» в карточках MCP-разрешений Gemini (Root).</string>
+</resources>
